@@ -1,0 +1,22 @@
+rules_version = '2';
+// Security rules for VivaVoice.
+// Paste these in Firebase console → Firestore Database → Rules → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Each user can read and write ONLY their own data:
+    // users/{uid}/attempts, users/{uid}/customQuestions, users/{uid}/meta/prefs
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Logged-in users can submit feedback, but nobody can read others' feedback from the app.
+    match /feedback/{feedbackId} {
+      allow create: if request.auth != null
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.message is string
+                    && request.resource.data.message.size() < 2000;
+      allow read, update, delete: if false;
+    }
+  }
+}
