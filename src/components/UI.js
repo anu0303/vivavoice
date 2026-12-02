@@ -1,6 +1,6 @@
 // Shared UI components.
 import React from 'react';
-import { Pressable, Text, View, ActivityIndicator, StyleSheet } from 'react-native';
+import { Pressable, Text, View, ActivityIndicator, StyleSheet, TextInput, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, type } from '../theme';
 
@@ -202,6 +202,29 @@ const styles = StyleSheet.create({
   badge: { paddingVertical: 4, paddingHorizontal: 9, borderRadius: radius.pill, marginLeft: 8 },
   badgeText: { fontSize: 13, fontWeight: '800' },
   empty: { alignItems: 'center', padding: 24, backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+  },
+  pillText: { fontSize: 12, fontWeight: '700', marginLeft: 5 },
+  diff: { paddingVertical: 2, paddingHorizontal: 7, borderRadius: 6, marginRight: 6 },
+  diffText: { fontSize: 11, fontWeight: '800' },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    minHeight: 48,
+  },
+  searchInput: { flex: 1, fontSize: 15, color: colors.ink, marginLeft: 8, paddingVertical: 10 },
   emptyIcon: {
     width: 56,
     height: 56,
@@ -212,3 +235,84 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
 });
+
+// Shows whether data is saved to the cloud, uploading, or waiting for internet.
+export function SyncPill({ sync, onPress, dark }) {
+  const map = {
+    synced: { icon: 'cloud-done-outline', text: 'Synced', color: colors.good },
+    syncing: { icon: 'sync-outline', text: `Syncing ${sync.pending}`, color: colors.board },
+    offline: {
+      icon: 'cloud-offline-outline',
+      text: sync.pending ? `Offline, ${sync.pending} waiting` : 'Offline',
+      color: colors.warn,
+    },
+    local: { icon: 'phone-portrait-outline', text: 'On this phone', color: colors.muted },
+  };
+  const m = map[sync.state] || map.synced;
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityLabel={`Sync status: ${m.text}`}
+      style={[styles.pill, dark && { backgroundColor: 'rgba(255,255,255,0.12)' }]}
+    >
+      <Ionicons name={m.icon} size={14} color={dark ? '#fff' : m.color} />
+      <Text style={[styles.pillText, { color: dark ? '#fff' : m.color }]}>{m.text}</Text>
+    </Pressable>
+  );
+}
+
+const DIFF_COLORS = {
+  Easy: { fg: colors.good, bg: colors.goodSoft },
+  Medium: { fg: colors.warn, bg: colors.warnSoft },
+  Hard: { fg: colors.bad, bg: colors.badSoft },
+};
+
+export function DifficultyTag({ level }) {
+  if (!level) return null;
+  const c = DIFF_COLORS[level] || DIFF_COLORS.Medium;
+  return (
+    <View style={[styles.diff, { backgroundColor: c.bg }]}>
+      <Text style={[styles.diffText, { color: c.fg }]}>{level}</Text>
+    </View>
+  );
+}
+
+export function SearchBar({ value, onChangeText, placeholder }) {
+  return (
+    <View style={styles.search}>
+      <Ionicons name="search" size={18} color={colors.muted} />
+      <TextInput
+        style={styles.searchInput}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.faint}
+        returnKeyType="search"
+        autoCorrect={false}
+      />
+      {!!value && (
+        <Pressable onPress={() => onChangeText('')} hitSlop={8} accessibilityLabel="Clear search">
+          <Ionicons name="close-circle" size={18} color={colors.faint} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+// A horizontally scrolling row of filter chips.
+export function ChipRow({ options, value, onChange, style }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={style} contentContainerStyle={{ paddingRight: 8 }}>
+      {options.map((o) => {
+        const label = typeof o === 'string' ? o : o.label;
+        const v = typeof o === 'string' ? o : o.value;
+        return (
+          <View key={String(v)} style={{ marginRight: 8 }}>
+            <Chip label={label} active={value === v} onPress={() => onChange(v)} />
+          </View>
+        );
+      })}
+    </ScrollView>
+  );
+}

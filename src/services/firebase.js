@@ -9,14 +9,15 @@ import { firebaseConfig } from '../config/firebaseConfig';
 
 export const isFirebaseConfigured = !firebaseConfig.apiKey.startsWith('PASTE_');
 
+let app = null;
 let auth = null;
 let db = null;
 
 if (isFirebaseConfigured) {
-  const app = initializeApp(firebaseConfig);
+  app = initializeApp(firebaseConfig);
   // AsyncStorage persistence keeps the user logged in after closing the app.
   auth = initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
   db = getFirestore(app);
 }
 
-export { auth, db };
+export { app, auth, db };

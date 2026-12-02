@@ -3,14 +3,12 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Group, Row, ProgressBar, SectionTitle, ScoreBadge, EmptyState } from '../components/UI';
+import { Group, Row, ProgressBar, SectionTitle, ScoreBadge, EmptyState, SyncPill } from '../components/UI';
 import { colors, radius } from '../theme';
 import { getSubject } from '../data/questions';
 import { useAuth } from '../context/AuthContext';
-import { useData, pickRandom } from '../context/DataContext';
+import { useData, pickFresh } from '../context/DataContext';
 import { weakestSubject, practiceStreak, answersToday, formatDay } from '../logic/scoring';
-
-const MOCK_LENGTH = 5;
 
 function greeting() {
   const h = new Date().getHours();
@@ -21,7 +19,8 @@ function greeting() {
 
 export default function HomeScreen({ navigation }) {
   const { user } = useAuth();
-  const { attempts, prefs, allQuestions, questionsFor, getQuestion } = useData();
+  const { attempts, prefs, allQuestions, questionsFor, getQuestion, sync, syncNow, isTeacher, joinedTests, testResults } = useData();
+  const pendingTests = joinedTests.filter((t) => t.status === 'live' && !testResults[t.id]);
 
   const today = answersToday(attempts);
   const goal = prefs.dailyGoal;
@@ -30,12 +29,16 @@ export default function HomeScreen({ navigation }) {
   const firstName = (user.name || '').split(' ')[0];
 
   function startMockViva() {
-    const queue = pickRandom(allQuestions, MOCK_LENGTH).map((q) => q.id);
-    navigation.navigate('Practice', { queue, index: 0, results: [], title: 'Mock viva' });
+    navigation.navigate('MockSetup');
+  }
+
+  function quickQuestion() {
+    const [q] = pickFresh(allQuestions, 1, attempts);
+    navigation.navigate('Practice', { queue: [q.id], index: 0, results: [], title: 'Quick question' });
   }
 
   function practiseWeakest() {
-    const queue = pickRandom(questionsFor(weakest.subject), 3).map((q) => q.id);
+    const queue = pickFresh(questionsFor(weakest.subject), 3, attempts).map((q) => q.id);
     navigation.navigate('Practice', { queue, index: 0, results: [], title: getSubject(weakest.subject).name });
   }
 
@@ -46,6 +49,14 @@ export default function HomeScreen({ navigation }) {
           <View style={{ flex: 1 }}>
             <Text style={styles.greet}>{greeting()},</Text>
             <Text style={styles.name}>{firstName}</Text>
+            <View style={styles.pillRow}>
+              <SyncPill sync={sync} onPress={syncNow} />
+              {isTeacher && (
+                <View style={styles.teacherPill}>
+                  <Text style={styles.teacherText}>Teacher</Text>
+                </View>
+              )}
+            </View>
           </View>
           <Pressable onPress={() => navigation.navigate('Profile')} style={styles.avatar}>
             <Text style={styles.avatarText}>{(firstName[0] || '?').toUpperCase()}</Text>
@@ -78,26 +89,39 @@ export default function HomeScreen({ navigation }) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.mockTitle}>Start a mock viva</Text>
-              <Text style={styles.mockSub}>{MOCK_LENGTH} questions, about 5 min</Text>
+              <Text style={styles.mockSub}>Choose subject, difficulty and length</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.board} />
           </Pressable>
         </View>
 
-        {weakest && (
-          <>
-            <SectionTitle>Focus area</SectionTitle>
-            <Group>
-              <Row
-                icon="trending-up"
-                iconColor={colors.warn}
-                title={getSubject(weakest.subject).name}
-                subtitle={`Your average is ${weakest.average}%. Practise 3 questions.`}
-                onPress={practiseWeakest}
-              />
-            </Group>
-          </>
-        )}
+        <SectionTitle>Practise now</SectionTitle>
+        <Group>
+          {pendingTests.length > 0 && (
+            <Row
+              icon="clipboard-outline"
+              iconColor={colors.bad}
+              title={`${pendingTests.length} test${pendingTests.length === 1 ? '' : 's'} from your teacher`}
+              subtitle={pendingTests.map((t) => t.title).join(', ')}
+              onPress={() => navigation.navigate('Tests')}
+            />
+          )}
+          <Row
+            icon="flash-outline"
+            title="Quick question"
+            subtitle="One question you haven't practised recently"
+            onPress={quickQuestion}
+          />
+          {weakest && (
+            <Row
+              icon="trending-up"
+              iconColor={colors.warn}
+              title={`Focus on ${getSubject(weakest.subject).name}`}
+              subtitle={`Your weakest subject, average ${weakest.average}%. Practise 3 questions.`}
+              onPress={practiseWeakest}
+            />
+          )}
+        </Group>
 
         <SectionTitle action={attempts.length ? 'See all' : null} onAction={() => navigation.navigate('Progress')}>
           Recent answers
@@ -135,7 +159,10 @@ export default function HomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   container: { padding: 20, paddingBottom: 32 },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 20 },
+  pillRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  teacherPill: { backgroundColor: colors.chalkSoft, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10, marginLeft: 8 },
+  teacherText: { fontSize: 12, fontWeight: '800', color: colors.board },
   greet: { fontSize: 15, color: colors.muted, fontWeight: '600' },
   name: { fontSize: 28, fontWeight: '800', color: colors.ink, letterSpacing: -0.6 },
   avatar: {

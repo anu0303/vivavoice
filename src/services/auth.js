@@ -12,8 +12,14 @@ import {
   sendPasswordResetEmail,
 } from 'firebase/auth';
 import { auth, isFirebaseConfigured } from './firebase';
+import { saveProfile, loadProfile } from './storage';
 
 const LOCAL_USER_KEY = 'vivavoice_local_user';
+export const ROLES = ['student', 'teacher'];
+
+// Holds the name and role typed on the sign-up form until the new account is created,
+// because Firebase reports the new user before the profile is saved.
+let pendingSignup = null;
 
 // Converts Firebase error codes into simple messages for the user.
 export function friendlyAuthError(error) {
@@ -33,15 +39,32 @@ function validate(email, password) {
   if (!password || password.length < 6) throw { code: 'weak-password' };
 }
 
-export async function signUp(name, email, password) {
+export function validateName(name) {
+  const n = (name || '').trim();
+  if (n.length < 2) return 'Enter your full name.';
+  if (n.length > 50) return 'Name is too long.';
+  if (!/^[a-zA-Z .'-]+$/.test(n)) return 'Use letters only in your name.';
+  return null;
+}
+
+export async function signUp(name, email, password, role = 'student') {
   validate(email, password);
+  if (!ROLES.includes(role)) role = 'student';
   if (isFirebaseConfigured) {
-    const cred = await createUserWithEmailAndPassword(auth, email, password);
-    await updateProfile(cred.user, { displayName: name });
-    return { uid: cred.user.uid, email, name };
+    pendingSignup = { name, role };
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      await updateProfile(cred.user, { displayName: name });
+      const user = { uid: cred.user.uid, email, name, role, createdAt: Date.now() };
+      await saveProfile(user);
+      return user;
+    } finally {
+      pendingSignup = null;
+    }
   }
-  const user = { uid: 'local-' + email, email, name };
+  const user = { uid: 'local-' + email, email, name, role, createdAt: Date.now() };
   await AsyncStorage.setItem(LOCAL_USER_KEY, JSON.stringify(user));
+  await saveProfile(user);
   return user;
 }
 
@@ -49,9 +72,14 @@ export async function logIn(email, password) {
   validate(email, password);
   if (isFirebaseConfigured) {
     const cred = await signInWithEmailAndPassword(auth, email, password);
-    return { uid: cred.user.uid, email, name: cred.user.displayName || email.split('@')[0] };
+    return loadProfile(cred.user.uid, {
+      uid: cred.user.uid,
+      email,
+      name: cred.user.displayName || email.split('@')[0],
+    });
   }
-  const user = { uid: 'local-' + email, email, name: email.split('@')[0] };
+  const base = { uid: 'local-' + email, email, name: email.split('@')[0] };
+  const user = await loadProfile(base.uid, base);
   await AsyncStorage.setItem(LOCAL_USER_KEY, JSON.stringify(user));
   return user;
 }
@@ -70,9 +98,16 @@ export async function logOut() {
 // Calls callback(user or null) whenever the login state changes.
 export function watchUser(callback) {
   if (isFirebaseConfigured) {
-    return onAuthStateChanged(auth, (u) =>
-      callback(u ? { uid: u.uid, email: u.email, name: u.displayName || u.email.split('@')[0] } : null)
-    );
+    return onAuthStateChanged(auth, async (u) => {
+      if (!u) return callback(null);
+      const fallback = {
+        uid: u.uid,
+        email: u.email,
+        name: pendingSignup?.name || u.displayName || u.email.split('@')[0],
+        role: pendingSignup?.role,
+      };
+      callback(await loadProfile(u.uid, fallback));
+    });
   }
   AsyncStorage.getItem(LOCAL_USER_KEY).then((v) => callback(v ? JSON.parse(v) : null));
   return () => {};

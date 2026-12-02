@@ -1,9 +1,10 @@
 // Scoring logic for VivaVoice.
-// Simple, explainable, rule-based: no AI model.
+// Rule-based and explainable: no AI model is used to score answers.
 //
-// 1. Clean the spoken answer (lowercase, remove punctuation).
-// 2. For each key point, check whether any of its variants appears in the answer.
-// 3. Score = covered key points / total key points × 100.
+// 1. Clean the answer (lowercase, remove punctuation).
+// 2. For each key point, check whether any of its variants (accepted phrasings) appears.
+// 3. Score = covered key points / total key points x 100.
+// 4. Very short answers (a list of keywords) are capped, because a viva answer must be explained.
 
 export function normalize(text) {
   return (' ' + (text || '') + ' ')
@@ -12,16 +13,41 @@ export function normalize(text) {
     .replace(/\s+/g, ' ');
 }
 
-// A variant matches if it appears at the start of a word in the answer.
-// "refer" matches "refers"/"reference", but "null" will not match inside "annul".
+export const SCORING_METHOD = 'Rule-based key-point check';
+const MIN_WORDS = 6; // answers shorter than this are treated as a keyword list
+const SHORT_ANSWER_CAP = 50;
+
+// How a variant is matched:
+// - Short single words (5 letters or fewer) must match a whole word, or its plural.
+//   So "state" does not match "statement" and "port" does not match "portal".
+// - Longer words and phrases match at the start of a word, so stems work:
+//   "synchroni" matches "synchronization", "refer" matches "reference".
+// Articles are ignored when matching, so "same name as the class" matches "same name as class".
+function withoutArticles(text) {
+  return text.replace(/ (the|a|an)(?= )/g, '').replace(/\s+/g, ' ');
+}
+
 function containsVariant(normalizedAnswer, variant) {
-  const v = normalize(variant).trim();
+  const v = withoutArticles(normalize(variant)).trim();
   if (!v) return false;
+  const singleShortWord = !v.includes(' ') && v.length <= 5;
+  if (singleShortWord) {
+    return (
+      normalizedAnswer.includes(' ' + v + ' ') ||
+      normalizedAnswer.includes(' ' + v + 's ') ||
+      normalizedAnswer.includes(' ' + v + 'es ')
+    );
+  }
   return normalizedAnswer.includes(' ' + v);
 }
 
+export function countWords(text) {
+  const t = normalize(text).trim();
+  return t ? t.split(' ').length : 0;
+}
+
 export function scoreAnswer(question, answerText) {
-  const answer = normalize(answerText);
+  const answer = withoutArticles(normalize(answerText));
   const covered = [];
   const missed = [];
 
@@ -31,9 +57,31 @@ export function scoreAnswer(question, answerText) {
   });
 
   const total = question.keyPoints.length;
-  const score = total === 0 ? 0 : Math.round((covered.length / total) * 100);
+  let score = total === 0 ? 0 : Math.round((covered.length / total) * 100);
+  const words = countWords(answerText);
+  const tooShort = words < MIN_WORDS;
+  if (tooShort) score = Math.min(score, SHORT_ANSWER_CAP);
 
-  return { score, covered, missed, grade: getGrade(score) };
+  return {
+    score,
+    covered,
+    missed,
+    tooShort,
+    grade: getGrade(score),
+    suggestions: buildSuggestions(missed, score, words, tooShort),
+    method: SCORING_METHOD,
+  };
+}
+
+// Plain-language tips shown under the score.
+export function buildSuggestions(missed, score, words, tooShort) {
+  const tips = [];
+  if (tooShort) tips.push(`Your answer was only ${words} word${words === 1 ? '' : 's'}. Explain the idea in 2 to 3 full sentences.`);
+  missed.slice(0, 3).forEach((m) => tips.push(`Mention: ${m.charAt(0).toLowerCase() + m.slice(1)}.`));
+  if (missed.length > 3) tips.push(`${missed.length - 3} more point${missed.length - 3 === 1 ? '' : 's'} missed. Read the model answer.`);
+  if (!tooShort && score >= 80 && words < 25) tips.push('Good coverage. Add a short example to make the answer stronger.');
+  if (score === 100 && words >= 25) tips.push('Complete answer. Practise saying it within a minute.');
+  return tips;
 }
 
 export function getGrade(score) {
@@ -149,4 +197,32 @@ export function formatTime(seconds) {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+// Strongest subject (highest average). Needs at least 2 subjects practised to be meaningful.
+export function strongestSubject(attempts) {
+  const stats = subjectStats(attempts);
+  let best = null;
+  Object.keys(stats).forEach((s) => {
+    if (!best || stats[s].average > stats[best].average) best = s;
+  });
+  return best ? { subject: best, average: stats[best].average } : null;
+}
+
+// Score of each of the last n answers, oldest first (for the trend chart).
+export function scoreTrend(attempts, n = 12) {
+  return attempts
+    .slice(0, n)
+    .reverse()
+    .map((a) => a.score);
+}
+
+// Average of the first 5 answers compared with the latest 5. Needs at least 6 answers.
+export function improvement(attempts) {
+  if (attempts.length < 6) return null;
+  const sorted = [...attempts].sort((a, b) => a.createdAt - b.createdAt);
+  const avg = (list) => Math.round(list.reduce((s, a) => s + a.score, 0) / list.length);
+  const first = avg(sorted.slice(0, 5));
+  const latest = avg(sorted.slice(-5));
+  return { first, latest, change: latest - first };
 }

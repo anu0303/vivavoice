@@ -1,6 +1,6 @@
 // Result: score, key points covered / missed, speaking stats and the model answer.
 import React, { useEffect, useLayoutEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Share } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, Share, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, IconButton } from '../components/UI';
@@ -8,14 +8,37 @@ import { colors, radius } from '../theme';
 import { useData } from '../context/DataContext';
 import { speakQuestion, stopSpeaking } from '../services/speech';
 import { formatTime } from '../logic/scoring';
+import { reviewAnswer, aiErrorMessage } from '../services/aiReview';
+import { isFirebaseConfigured } from '../services/firebase';
+import { ScoreBadge } from '../components/UI';
 
 export default function ResultScreen({ route, navigation }) {
-  const { queue, index, results, title, answer, result, speech, seconds } = route.params;
+  const { queue, index, results, title, answer, result, speech, seconds, testId } = route.params;
   const { getQuestion, prefs, toggleBookmark } = useData();
   const question = getQuestion(queue[index]);
   const { score, covered, missed, grade } = result;
   const [showAnswer, setShowAnswer] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [ai, setAi] = useState({ state: isFirebaseConfigured ? 'loading' : 'off' }); // loading | done | error | off
+
+  // AI review starts automatically; the key-point score is already on screen, so nobody waits for it.
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    let cancelled = false;
+    reviewAnswer(question, answer)
+      .then((r) => !cancelled && setAi({ state: 'done', ...r }))
+      .catch((e) => !cancelled && setAi({ state: 'error', message: aiErrorMessage(e) }));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function retryAi() {
+    setAi({ state: 'loading' });
+    reviewAnswer(question, answer)
+      .then((r) => setAi({ state: 'done', ...r }))
+      .catch((e) => setAi({ state: 'error', message: aiErrorMessage(e) }));
+  }
 
   const isSession = queue.length > 1;
   const isLast = index === queue.length - 1;
@@ -56,8 +79,8 @@ export default function ResultScreen({ route, navigation }) {
   }
 
   function next() {
-    if (!isLast) navigation.replace('Practice', { queue, index: index + 1, results, title });
-    else navigation.replace('Summary', { results });
+    if (!isLast) navigation.replace('Practice', { queue, index: index + 1, results, title, testId });
+    else navigation.replace('Summary', { results, testId });
   }
 
   return (
@@ -94,6 +117,89 @@ export default function ResultScreen({ route, navigation }) {
             </View>
           ))}
         </View>
+
+        <Text style={styles.method}>
+          <Ionicons name="information-circle-outline" size={13} color={colors.faint} /> Score above: {(result.method || 'rule-based key-point check').toLowerCase()}.
+        </Text>
+
+        {ai.state !== 'off' && (
+          <>
+            <View style={styles.aiHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="sparkles-outline" size={18} color={colors.board} />
+                <Text style={[styles.section, { marginTop: 0, marginBottom: 0, marginLeft: 6 }]}>AI review</Text>
+              </View>
+              {ai.state === 'done' && <ScoreBadge score={ai.score} />}
+            </View>
+            <View style={[styles.panel, styles.aiPanel]}>
+              {ai.state === 'loading' && (
+                <View style={styles.aiLoading}>
+                  <ActivityIndicator color={colors.board} />
+                  <Text style={styles.aiMuted}>Reading your answer for meaning</Text>
+                </View>
+              )}
+              {ai.state === 'error' && (
+                <View>
+                  <Text style={[styles.aiMuted, { marginLeft: 0 }]}>{ai.message}</Text>
+                  <Pressable onPress={retryAi} hitSlop={6} style={{ marginTop: 8 }}>
+                    <Text style={styles.link}>Try AI review again</Text>
+                  </Pressable>
+                </View>
+              )}
+              {ai.state === 'done' && (
+                <View>
+                  {!!ai.feedback && <Text style={styles.body}>{ai.feedback}</Text>}
+                  {ai.covered.map((c, i) => (
+                    <View key={'c' + i} style={styles.point}>
+                      <Ionicons name="checkmark-circle" size={18} color={colors.good} />
+                      <Text style={styles.aiPoint}>{c}</Text>
+                    </View>
+                  ))}
+                  {ai.missing.map((m, i) => (
+                    <View key={'m' + i} style={styles.point}>
+                      <Ionicons name="close-circle" size={18} color={colors.bad} />
+                      <Text style={[styles.aiPoint, { color: colors.muted }]}>{m}</Text>
+                    </View>
+                  ))}
+                  {ai.mistakes.map((m, i) => (
+                    <View key={'x' + i} style={styles.point}>
+                      <Ionicons name="warning-outline" size={18} color={colors.warn} />
+                      <Text style={[styles.aiPoint, { color: colors.warn }]}>{m}</Text>
+                    </View>
+                  ))}
+                  {!!ai.betterAnswer && (
+                    <View style={styles.better}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={styles.betterTitle}>A better way to say it</Text>
+                        <Pressable onPress={() => speakQuestion(ai.betterAnswer)} hitSlop={6}>
+                          <Text style={styles.link}>Listen</Text>
+                        </Pressable>
+                      </View>
+                      <Text style={styles.body}>{ai.betterAnswer}</Text>
+                    </View>
+                  )}
+                </View>
+              )}
+              <Text style={styles.aiNote}>
+                AI review by Google Gemini, based on your own answer. It can make mistakes; your saved score is the key-point score.
+              </Text>
+            </View>
+          </>
+        )}
+
+        {result.suggestions && result.suggestions.length > 0 && (
+          <>
+            <Text style={styles.section}>How to improve</Text>
+            <View style={styles.panel}>
+              {result.suggestions.map((tip, i) => (
+                <View key={i} style={styles.tipRow}>
+                  <Ionicons name="bulb-outline" size={18} color={colors.warn} />
+                  <Text style={styles.tipText}>{tip}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
 
         {speech && (
           <>
@@ -148,8 +254,8 @@ export default function ResultScreen({ route, navigation }) {
           />
         )}
         <View style={styles.footerRow}>
-          <Button title="Share" icon="share-outline" variant="secondary" onPress={share} style={{ flex: 1, marginRight: 8 }} />
-          <Button
+          <Button title="Share" icon="share-outline" variant="secondary" onPress={share} style={{ flex: 1, marginRight: testId ? 0 : 8 }} />
+          {!testId && <Button
             title={isSession ? 'Retry this one' : 'Done'}
             variant="secondary"
             onPress={() =>
@@ -158,7 +264,7 @@ export default function ResultScreen({ route, navigation }) {
                 : navigation.goBack()
             }
             style={{ flex: 1 }}
-          />
+          />}
         </View>
       </View>
     </SafeAreaView>
@@ -199,6 +305,18 @@ const styles = StyleSheet.create({
   point: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
   pointText: { flex: 1, marginLeft: 10, fontSize: 15, color: colors.ink, fontWeight: '600' },
   stats: { flexDirection: 'row' },
+  method: { fontSize: 12, color: colors.faint, marginTop: 8 },
+  link: { color: colors.board, fontWeight: '800', fontSize: 14 },
+  aiHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 10 },
+  aiPanel: { borderColor: colors.board, borderWidth: 1.5 },
+  aiLoading: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
+  aiMuted: { fontSize: 14, color: colors.muted, marginLeft: 8, lineHeight: 20 },
+  aiPoint: { flex: 1, marginLeft: 10, fontSize: 14, color: colors.ink, lineHeight: 20 },
+  better: { backgroundColor: colors.boardSoft, borderRadius: 10, padding: 12, marginTop: 10 },
+  betterTitle: { fontSize: 14, fontWeight: '800', color: colors.board, marginBottom: 6 },
+  aiNote: { fontSize: 11, color: colors.faint, marginTop: 12, lineHeight: 15 },
+  tipRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 5 },
+  tipText: { flex: 1, marginLeft: 10, fontSize: 15, color: colors.ink, lineHeight: 21 },
   stat: {
     flex: 1,
     backgroundColor: colors.surface,

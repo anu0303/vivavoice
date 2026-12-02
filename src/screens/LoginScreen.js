@@ -3,16 +3,17 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Button } from '../components/UI';
+import { Button, Chip } from '../components/UI';
 import { colors, radius } from '../theme';
-import { logIn, signUp, resetPassword, friendlyAuthError } from '../services/auth';
+import { logIn, signUp, resetPassword, friendlyAuthError, validateName } from '../services/auth';
 import { isFirebaseConfigured } from '../services/firebase';
 import { useAuth } from '../context/AuthContext';
 
-export default function LoginScreen() {
+export default function LoginScreen({ joinCode }) {
   const { setUser } = useAuth();
   const [isSignUp, setIsSignUp] = useState(true);
   const [name, setName] = useState('');
+  const [role, setRole] = useState('student');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -23,11 +24,14 @@ export default function LoginScreen() {
   async function handleSubmit() {
     setError('');
     setInfo('');
-    if (isSignUp && !name.trim()) return setError('Enter your name.');
+    if (isSignUp) {
+      const nameError = validateName(name);
+      if (nameError) return setError(nameError);
+    }
     setLoading(true);
     try {
       const user = isSignUp
-        ? await signUp(name.trim(), email.trim(), password)
+        ? await signUp(name.trim(), email.trim(), password, role)
         : await logIn(email.trim(), password);
       setUser(user);
     } catch (e) {
@@ -50,16 +54,40 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <View style={styles.logo}>
             <MaterialCommunityIcons name="microphone" size={30} color={colors.chalk} />
           </View>
+          {joinCode && (
+            <View style={[styles.notice, { backgroundColor: colors.chalkSoft }]}>
+              <Ionicons name="clipboard-outline" size={18} color={colors.board} />
+              <Text style={[styles.noticeText, { color: colors.board }]}>
+                Log in or sign up as a student to join test {joinCode}.
+              </Text>
+            </View>
+          )}
           <Text style={styles.heading}>{isSignUp ? 'Create your account' : 'Welcome back'}</Text>
           <Text style={styles.sub}>
             {isSignUp ? 'Your practice history and progress are saved to your account.' : 'Log in to continue your practice.'}
           </Text>
 
+          {isSignUp && (
+            <View style={styles.roleBlock}>
+              <Text style={styles.roleLabel}>I am a</Text>
+              <View style={styles.roleRow}>
+                <View style={{ marginRight: 8 }}>
+                  <Chip label="Student" active={role === 'student'} onPress={() => setRole('student')} />
+                </View>
+                <Chip label="Teacher" active={role === 'teacher'} onPress={() => setRole('teacher')} />
+              </View>
+              <Text style={styles.roleHint}>
+                {role === 'teacher'
+                  ? 'Teachers can create questions and publish them for students. Practice works the same.'
+                  : 'Practise vivas and interviews, and add your own questions.'}
+              </Text>
+            </View>
+          )}
           {isSignUp && (
             <Field icon="person-outline">
               <TextInput style={styles.input} placeholder="Full name" placeholderTextColor={colors.faint} value={name} onChangeText={setName} />
@@ -170,6 +198,10 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, fontSize: 16, color: colors.ink, paddingVertical: 12 },
   forgot: { alignSelf: 'flex-end', marginBottom: 8 },
+  roleBlock: { marginBottom: 16 },
+  roleLabel: { fontSize: 14, fontWeight: '700', color: colors.ink, marginBottom: 8 },
+  roleRow: { flexDirection: 'row' },
+  roleHint: { fontSize: 13, color: colors.muted, marginTop: 8, lineHeight: 18 },
   link: { color: colors.board, fontWeight: '700', fontSize: 15 },
   notice: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: radius.sm, marginBottom: 8 },
   noticeText: { flex: 1, marginLeft: 8, fontSize: 14, fontWeight: '600' },

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join a VivaVoice mock test</title>
+<meta name="description" content="Open this mock test in the VivaVoice app.">
+<style>
+  :root { --board:#1C3D33; --chalk:#F3C746; --bg:#F4F6F5; --ink:#16221E; --muted:#68786F; --line:#E1E7E4; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 440px; margin: 0 auto; padding: 40px 22px; }
+  .logo { width:56px; height:56px; border-radius:16px; background:var(--board); display:grid; place-items:center; margin-bottom:22px; }
+  h1 { font-size: 26px; line-height:1.2; margin:0 0 8px; letter-spacing:-0.4px; }
+  p { color: var(--muted); font-size: 16px; line-height: 1.5; margin: 0 0 20px; }
+  .code { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; text-align:center; margin-bottom:20px; }
+  .code small { display:block; color:var(--muted); font-size:13px; margin-bottom:6px; }
+  .code b { font-size: 32px; letter-spacing: 6px; color: var(--board); }
+  a.btn { display:block; text-align:center; background:var(--board); color:#fff; text-decoration:none; font-weight:700; font-size:17px; padding:16px; border-radius:14px; }
+  a.btn:focus-visible { outline: 3px solid var(--chalk); outline-offset: 2px; }
+  ol { color: var(--muted); padding-left: 20px; line-height: 1.7; margin-top: 26px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo" aria-hidden="true">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F3C746" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+  </div>
+  <h1>Opening your mock test</h1>
+  <p id="msg">VivaVoice should open now. If it does not, tap the button below.</p>
+  <div class="code"><small>Test code</small><b id="code">------</b></div>
+  <a class="btn" id="open" href="#">Open in VivaVoice</a>
+  <ol>
+    <li>No VivaVoice app yet? Ask your teacher for the app (APK) and install it.</li>
+    <li>You can also open VivaVoice, go to <b>Tests</b>, tap <b>Join a test</b> and type the code above.</li>
+  </ol>
+</main>
+<script>
+  // Link format: /join/ABC123  →  opens the app with vivavoice://join/ABC123
+  var code = (location.pathname.split('/join/')[1] || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  document.getElementById('code').textContent = code || '------';
+  var isAndroid = /android/i.test(navigator.userAgent);
+  var noApp = /[?&]noapp=1/.test(location.search);
+  // If VivaVoice is not installed (or is an old version), Android comes back to this page with ?noapp=1
+  // instead of opening the Play Store (VivaVoice is not on the Play Store).
+  var fallback = location.origin + '/join/' + code + '?noapp=1';
+  var appLink = isAndroid
+    ? 'intent://join/' + code + '#Intent;scheme=vivavoice;package=com.vivavoice.app;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end'
+    : 'vivavoice://join/' + code;
+  var btn = document.getElementById('open');
+  btn.href = appLink;
+  if (code.length !== 6) {
+    document.getElementById('msg').textContent = 'This link is missing its test code. Ask your teacher to share it again.';
+  } else if (noApp) {
+    document.getElementById('msg').textContent =
+      'VivaVoice could not open. Install the latest VivaVoice app from your teacher, then tap the link again. ' +
+      'Or open VivaVoice, go to Tests, tap Join a test and type the code below.';
+    btn.textContent = 'Try opening VivaVoice again';
+  } else {
+    setTimeout(function () { window.location.href = appLink; }, 300);
+  }
+</script>
+</body>
+</html>

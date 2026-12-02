@@ -3,7 +3,8 @@
 // the answer is scored against the key points and saved.
 // Works for a single question or a session (queue of questions).
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TextInput, Pressable, ScrollView, Vibration, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, TextInput, Pressable, ScrollView, Vibration, KeyboardAvoidingView, Keyboard } from 'react-native';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Button } from '../components/UI';
@@ -17,7 +18,7 @@ const TARGET_SECONDS = 60; // a typical viva answer should take about a minute
 const BAR_SHAPE = [0.35, 0.6, 0.85, 1, 0.85, 0.6, 0.35];
 
 export default function PracticeScreen({ route, navigation }) {
-  const { queue, index, results = [], title } = route.params;
+  const { queue, index, results = [], title, testId } = route.params;
   const { getQuestion, recordAttempt } = useData();
   const question = getQuestion(queue[index]);
   const isSession = queue.length > 1;
@@ -30,6 +31,9 @@ export default function PracticeScreen({ route, navigation }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const headerHeight = useHeaderHeight();
+  const scrollRef = useRef(null);
   const removeListeners = useRef(() => {});
   const spokenBefore = useRef('');
   const listenStartedAt = useRef(0);
@@ -62,6 +66,19 @@ export default function PracticeScreen({ route, navigation }) {
     };
   }, [question?.id]);
 
+  // Keep the answer box visible above the keyboard while typing.
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => {
+      setKeyboardOpen(true);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
   if (!question) {
     return (
       <View style={[styles.safe, { padding: 24 }]}>
@@ -91,6 +108,7 @@ export default function PracticeScreen({ route, navigation }) {
       return;
     }
     stopSpeaking();
+    Keyboard.dismiss();
     Vibration.vibrate(15);
     spokenBefore.current = answer ? answer.trim() + ' ' : '';
     listenStartedAt.current = Date.now();
@@ -111,9 +129,9 @@ export default function PracticeScreen({ route, navigation }) {
 
   function goNext(nextResults) {
     if (index + 1 < queue.length) {
-      navigation.replace('Practice', { queue, index: index + 1, results: nextResults, title });
+      navigation.replace('Practice', { queue, index: index + 1, results: nextResults, title, testId });
     } else {
-      navigation.replace('Summary', { results: nextResults });
+      navigation.replace('Summary', { results: nextResults, testId });
     }
   }
 
@@ -138,6 +156,7 @@ export default function PracticeScreen({ route, navigation }) {
       missed: result.missed,
       seconds: elapsed,
       mode: speech ? 'voice' : 'typed',
+      testId: testId || null,
       wpm: speech?.wpm || null,
       fillers: speech?.fillerCount ?? null,
     });
@@ -146,6 +165,7 @@ export default function PracticeScreen({ route, navigation }) {
       queue,
       index,
       title,
+      testId,
       results: [...results, { questionId: question.id, score: result.score }],
       answer: answer.trim(),
       result,
@@ -159,7 +179,7 @@ export default function PracticeScreen({ route, navigation }) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={{ flex: 1 }}>
         {isSession && (
           <View style={styles.segments}>
             {queue.map((id, i) => (
@@ -168,7 +188,12 @@ export default function PracticeScreen({ route, navigation }) {
           </View>
         )}
 
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
           <View style={styles.metaRow}>
             <View style={[styles.subjectPill, { backgroundColor: subject.tint }]}>
               <MaterialCommunityIcons name={subject.icon} size={14} color={subject.color} />
@@ -220,7 +245,13 @@ export default function PracticeScreen({ route, navigation }) {
 
         {/* Mic dock: the live voice meter shows the app is really hearing you */}
         <View style={styles.dock}>
-          {voiceAvailable && (
+          {keyboardOpen && (
+            <Pressable onPress={Keyboard.dismiss} style={styles.hideKeyboard} hitSlop={6}>
+              <Ionicons name="chevron-down" size={16} color={colors.muted} />
+              <Text style={styles.hideKeyboardText}>Hide keyboard</Text>
+            </Pressable>
+          )}
+          {voiceAvailable && !keyboardOpen && (
             <View style={styles.micRow}>
               <View style={styles.meter}>
                 {BAR_SHAPE.map((shape, i) => (
@@ -253,7 +284,7 @@ export default function PracticeScreen({ route, navigation }) {
               </View>
             </View>
           )}
-          {voiceAvailable && (
+          {voiceAvailable && !keyboardOpen && (
             <Text style={styles.micHint}>{isListening ? 'Listening. Tap to stop.' : answer ? 'Tap to add more' : 'Tap to answer'}</Text>
           )}
           <Button title="Check my answer" onPress={submit} loading={saving} disabled={isListening || !answer.trim()} />
@@ -291,7 +322,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     minHeight: 150,
   },
-  answerInput: { flex: 1, minHeight: 150, padding: 14, fontSize: 16, lineHeight: 23, color: colors.ink, textAlignVertical: 'top' },
+  answerInput: { minHeight: 150, maxHeight: 320, padding: 14, fontSize: 16, lineHeight: 23, color: colors.ink, textAlignVertical: 'top' },
   clear: { position: 'absolute', right: 12, bottom: 10 },
   clearText: { color: colors.muted, fontWeight: '700', fontSize: 13 },
   notice: {
@@ -324,5 +355,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   micOn: { backgroundColor: colors.bad },
+  hideKeyboard: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', paddingBottom: 10 },
+  hideKeyboardText: { marginLeft: 4, color: colors.muted, fontWeight: '700', fontSize: 13 },
   micHint: { textAlign: 'center', color: colors.muted, fontSize: 13, marginTop: 8, marginBottom: 10 },
 });

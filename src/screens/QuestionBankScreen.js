@@ -3,9 +3,9 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Chip, ScoreBadge, EmptyState, IconButton } from '../components/UI';
+import { Button, ChipRow, ScoreBadge, EmptyState, IconButton, DifficultyTag } from '../components/UI';
 import { colors, radius } from '../theme';
-import { getSubject } from '../data/questions';
+import { getSubject, DIFFICULTIES } from '../data/questions';
 import { useData } from '../context/DataContext';
 import { bestScores } from '../logic/scoring';
 
@@ -15,8 +15,11 @@ export default function QuestionBankScreen({ route, navigation }) {
   const { subjectId } = route.params;
   const { attempts, questionsFor, prefs, toggleBookmark, removeCustomQuestion } = useData();
   const [filter, setFilter] = useState('All');
+  const [topic, setTopic] = useState('All topics');
+  const [difficulty, setDifficulty] = useState('Any level');
 
-  const title = subjectId === 'saved' ? 'Saved questions' : getSubject(subjectId).name;
+  const title =
+    subjectId === 'saved' ? 'Saved questions' : subjectId === 'teacher' ? 'From your teachers' : getSubject(subjectId).name;
   const isCustom = subjectId === 'custom';
   const best = bestScores(attempts);
 
@@ -30,7 +33,10 @@ export default function QuestionBankScreen({ route, navigation }) {
   }, [navigation, title, isCustom]);
 
   const all = questionsFor(subjectId);
+  const topics = ['All topics', ...Array.from(new Set(all.map((q) => q.topic || 'General')))];
   const list = all.filter((q) => {
+    if (topic !== 'All topics' && (q.topic || 'General') !== topic) return false;
+    if (difficulty !== 'Any level' && (q.difficulty || 'Medium') !== difficulty) return false;
     if (filter === 'Not practised') return best[q.id] === undefined;
     if (filter === 'Needs work') return best[q.id] !== undefined && best[q.id] < 80;
     return true;
@@ -58,6 +64,12 @@ export default function QuestionBankScreen({ route, navigation }) {
             action="Add a question"
             onAction={() => navigation.navigate('AddQuestion')}
           />
+        ) : subjectId === 'teacher' ? (
+          <EmptyState
+            icon="school-outline"
+            title="No teacher questions yet"
+            text="When a teacher publishes questions, they appear here. Check again after connecting to the internet."
+          />
         ) : (
           <EmptyState
             icon="bookmark-outline"
@@ -77,13 +89,9 @@ export default function QuestionBankScreen({ route, navigation }) {
         contentContainerStyle={styles.container}
         ListHeaderComponent={
           <View>
-            <View style={styles.filters}>
-              {FILTERS.map((f) => (
-                <View key={f} style={{ marginRight: 8 }}>
-                  <Chip label={f} active={filter === f} onPress={() => setFilter(f)} />
-                </View>
-              ))}
-            </View>
+            <ChipRow options={FILTERS} value={filter} onChange={setFilter} style={styles.filters} />
+            {topics.length > 2 && <ChipRow options={topics} value={topic} onChange={setTopic} style={styles.filters} />}
+            <ChipRow options={['Any level', ...DIFFICULTIES]} value={difficulty} onChange={setDifficulty} style={styles.filters} />
             {isCustom && <Text style={styles.hint}>Press and hold a question to delete it.</Text>}
           </View>
         }
@@ -99,10 +107,14 @@ export default function QuestionBankScreen({ route, navigation }) {
               <Text style={styles.number}>{index + 1}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={styles.question}>{item.question}</Text>
-                <Text style={styles.meta}>
-                  {item.keyPoints.length} key points
-                  {subjectId === 'saved' ? `, ${getSubject(item.subject).name}` : ''}
-                </Text>
+                <View style={styles.metaRow}>
+                  <DifficultyTag level={item.difficulty} />
+                  <Text style={styles.meta} numberOfLines={1}>
+                    {item.topic || 'General'}
+                    {subjectId === 'saved' || subjectId === 'teacher' ? `, ${getSubject(item.subject).name}` : ''}
+                    {item.authorName ? `, by ${item.authorName}` : ''}
+                  </Text>
+                </View>
               </View>
               <ScoreBadge score={best[item.id]} />
               <Pressable onPress={() => toggleBookmark(item.id)} hitSlop={10} style={{ marginLeft: 10 }}>
@@ -124,7 +136,8 @@ export default function QuestionBankScreen({ route, navigation }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   container: { padding: 16, paddingBottom: 110 },
-  filters: { flexDirection: 'row', marginBottom: 12 },
+  filters: { marginBottom: 10, flexGrow: 0 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 5 },
   hint: { fontSize: 13, color: colors.muted, marginBottom: 10 },
   none: { textAlign: 'center', color: colors.muted, marginTop: 24 },
   item: {
@@ -139,7 +152,7 @@ const styles = StyleSheet.create({
   },
   number: { width: 24, fontSize: 14, fontWeight: '800', color: colors.faint },
   question: { fontSize: 15, fontWeight: '600', color: colors.ink, lineHeight: 21 },
-  meta: { fontSize: 12, color: colors.muted, marginTop: 3 },
+  meta: { fontSize: 12, color: colors.muted, flexShrink: 1 },
   footer: {
     position: 'absolute',
     left: 0,

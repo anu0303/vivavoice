@@ -1,17 +1,27 @@
 // Library: all subjects, the student's own questions and saved (bookmarked) questions.
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Group, Row, SectionTitle } from '../components/UI';
+import { Group, Row, SectionTitle, SearchBar, ScoreBadge, DifficultyTag } from '../components/UI';
 import { colors, radius } from '../theme';
-import { SUBJECTS, CUSTOM_SUBJECT } from '../data/questions';
+import { SUBJECTS, CUSTOM_SUBJECT, getSubject } from '../data/questions';
 import { useData } from '../context/DataContext';
-import { subjectStats } from '../logic/scoring';
+import { subjectStats, bestScores, normalize } from '../logic/scoring';
 
 export default function LibraryScreen({ navigation }) {
-  const { attempts, questionsFor, customQuestions, prefs } = useData();
+  const { attempts, questionsFor, customQuestions, publishedQuestions, prefs, allQuestions } = useData();
+  const [search, setSearch] = useState('');
   const stats = subjectStats(attempts);
+  const best = bestScores(attempts);
+
+  // Search question text, topic and subject name.
+  const term = normalize(search).trim();
+  const results = term
+    ? allQuestions.filter((q) =>
+        normalize(`${q.question} ${q.topic || ''} ${getSubject(q.subject).name}`).includes(term)
+      )
+    : [];
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -19,7 +29,32 @@ export default function LibraryScreen({ navigation }) {
         <Text style={styles.title}>Library</Text>
         <Text style={styles.sub}>Pick a subject, then practise one question or the whole set.</Text>
 
-        <View style={styles.grid}>
+        <SearchBar value={search} onChangeText={setSearch} placeholder="Search questions or topics" />
+
+        {term ? (
+          <>
+            <SectionTitle>
+              {results.length} result{results.length === 1 ? '' : 's'}
+            </SectionTitle>
+            {results.length === 0 ? (
+              <Text style={styles.none}>No questions match "{search.trim()}". Try a shorter word.</Text>
+            ) : (
+              <Group>
+                {results.slice(0, 40).map((q) => (
+                  <Row
+                    key={q.id}
+                    title={q.question}
+                    subtitle={`${getSubject(q.subject).name}${q.topic ? `, ${q.topic}` : ''}${q.difficulty ? `, ${q.difficulty}` : ''}`}
+                    right={<ScoreBadge score={best[q.id]} />}
+                    onPress={() => navigation.navigate('Practice', { queue: [q.id], index: 0, results: [] })}
+                  />
+                ))}
+              </Group>
+            )}
+          </>
+        ) : (
+        <>
+        <View style={[styles.grid, { marginTop: 16 }]}>
           {SUBJECTS.map((s) => {
             const avg = stats[s.id]?.average;
             return (
@@ -65,7 +100,19 @@ export default function LibraryScreen({ navigation }) {
             subtitle={prefs.bookmarks.length ? `${prefs.bookmarks.length} saved for revision` : 'Tap the bookmark on any question'}
             onPress={() => navigation.navigate('QuestionBank', { subjectId: 'saved' })}
           />
+          <Row
+            icon="school-outline"
+            title="From your teachers"
+            subtitle={
+              publishedQuestions.length
+                ? `${publishedQuestions.length} question${publishedQuestions.length === 1 ? '' : 's'} published by teachers`
+                : 'Questions your teachers publish will appear here'
+            }
+            onPress={() => navigation.navigate('QuestionBank', { subjectId: 'teacher' })}
+          />
         </Group>
+        </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -91,5 +138,6 @@ const styles = StyleSheet.create({
   tileMeta: { fontSize: 13, color: colors.muted, marginBottom: 10 },
   tileTrack: { height: 4, borderRadius: 2, backgroundColor: colors.bg, overflow: 'hidden' },
   tileFill: { height: 4, borderRadius: 2 },
+  none: { color: colors.muted, fontSize: 15, textAlign: 'center', marginTop: 8 },
   tileAvg: { fontSize: 12, color: colors.muted, marginTop: 6, fontWeight: '600' },
 });

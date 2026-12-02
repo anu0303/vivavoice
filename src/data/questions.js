@@ -10,7 +10,10 @@ export const SUBJECTS = [
   { id: 'os', name: 'Operating Systems', icon: 'chip', tint: '#FCEDE3', color: '#C0601F' },
   { id: 'cn', name: 'Computer Networks', icon: 'lan', tint: '#E2F1F5', color: '#1E7D93' },
   { id: 'mad', name: 'Mobile App Dev', icon: 'cellphone', tint: '#FBE8EE', color: '#B83A62' },
+  { id: 'hr', name: 'Interview & HR', icon: 'account-tie', tint: '#EDEFF3', color: '#3F4C63' },
 ];
+
+export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 
 // Questions the student writes themselves live under this subject.
 export const CUSTOM_SUBJECT = { id: 'custom', name: 'My questions', icon: 'pencil-box-outline', tint: '#FBF1D0', color: '#9A6B00' };
@@ -20,6 +23,8 @@ export const QUESTIONS = [
   {
     id: 'java1',
     subject: 'java',
+    topic: 'OOP concepts',
+    difficulty: 'Easy',
     question: 'What is polymorphism?',
     keyPoints: [
       { label: 'Means "many forms"', variants: ['many forms', 'multiple forms', 'more than one form'] },
@@ -33,6 +38,8 @@ export const QUESTIONS = [
   {
     id: 'java2',
     subject: 'java',
+    topic: 'OOP concepts',
+    difficulty: 'Medium',
     question: 'What is the difference between an abstract class and an interface?',
     keyPoints: [
       { label: 'Abstract class can have concrete methods', variants: ['concrete method', 'method body', 'implemented method', 'normal method', 'non abstract'] },
@@ -46,6 +53,8 @@ export const QUESTIONS = [
   {
     id: 'java3',
     subject: 'java',
+    topic: 'OOP concepts',
+    difficulty: 'Easy',
     question: 'What is encapsulation?',
     keyPoints: [
       { label: 'Wrapping data and methods together', variants: ['wrapping', 'binding', 'bundling', 'data and methods', 'single unit'] },
@@ -58,6 +67,8 @@ export const QUESTIONS = [
   {
     id: 'java4',
     subject: 'java',
+    topic: 'Exceptions',
+    difficulty: 'Medium',
     question: 'What is exception handling in Java?',
     keyPoints: [
       { label: 'Handles runtime errors', variants: ['runtime error', 'run time error', 'abnormal', 'error'] },
@@ -72,6 +83,8 @@ export const QUESTIONS = [
   {
     id: 'java5',
     subject: 'java',
+    topic: 'OOP concepts',
+    difficulty: 'Easy',
     question: 'What is inheritance?',
     keyPoints: [
       { label: 'Child class acquires parent properties', variants: ['acquire', 'inherit', 'child class', 'subclass', 'derived class'] },
@@ -87,6 +100,8 @@ export const QUESTIONS = [
   {
     id: 'dbms1',
     subject: 'dbms',
+    topic: 'Database design',
+    difficulty: 'Medium',
     question: 'What is normalization?',
     keyPoints: [
       { label: 'Organising data to reduce redundancy', variants: ['redundancy', 'duplicate', 'duplication', 'repetition'] },
@@ -100,6 +115,8 @@ export const QUESTIONS = [
   {
     id: 'dbms2',
     subject: 'dbms',
+    topic: 'Database design',
+    difficulty: 'Easy',
     question: 'What is the difference between a primary key and a foreign key?',
     keyPoints: [
       { label: 'Primary key uniquely identifies a row', variants: ['unique', 'uniquely', 'identif'] },
@@ -113,6 +130,8 @@ export const QUESTIONS = [
   {
     id: 'dbms3',
     subject: 'dbms',
+    topic: 'Transactions',
+    difficulty: 'Medium',
     question: 'What are ACID properties?',
     keyPoints: [
       { label: 'Atomicity', variants: ['atomicity', 'atomic', 'all or nothing'] },
@@ -127,6 +146,8 @@ export const QUESTIONS = [
   {
     id: 'dbms4',
     subject: 'dbms',
+    topic: 'SQL',
+    difficulty: 'Medium',
     question: 'What is a join in SQL? Name its types.',
     keyPoints: [
       { label: 'Combines rows from two or more tables', variants: ['combine', 'two tables', 'multiple tables', 'more tables'] },
@@ -140,6 +161,8 @@ export const QUESTIONS = [
   {
     id: 'dbms5',
     subject: 'dbms',
+    topic: 'SQL',
+    difficulty: 'Hard',
     question: 'What is the difference between DELETE, TRUNCATE and DROP?',
     keyPoints: [
       { label: 'DELETE removes selected rows (WHERE)', variants: ['where', 'specific rows', 'selected rows', 'particular rows'] },
@@ -155,6 +178,8 @@ export const QUESTIONS = [
   {
     id: 'ds1',
     subject: 'ds',
+    topic: 'Linear structures',
+    difficulty: 'Easy',
     question: 'What is the difference between a stack and a queue?',
     keyPoints: [
       { label: 'Stack is LIFO', variants: ['lifo', 'last in first out'] },
@@ -168,6 +193,8 @@ export const QUESTIONS = [
   {
     id: 'ds2',
     subject: 'ds',
+    topic: 'Trees',
+    difficulty: 'Medium',
     question: 'What is a binary search tree?',
     keyPoints: [
       { label: 'Each node has at most two children', variants: ['two children', 'two child', 'at most two', 'binary tree'] },
@@ -181,6 +208,8 @@ export const QUESTIONS = [
   {
     id: 'ds3',
     subject: 'ds',
+    topic: 'Linear structures',
+    difficulty: 'Easy',
     question: 'What is the difference between an array and a linked list?',
     keyPoints: [
       { label: 'Array uses contiguous memory', variants: ['contiguous', 'continuous', 'consecutive'] },
@@ -194,6 +223,8 @@ export const QUESTIONS = [
   {
     id: 'ds4',
     subject: 'ds',
+    topic: 'Algorithms',
+    difficulty: 'Medium',
     question: 'What is time complexity? Give an example.',
     keyPoints: [
       { label: 'Measures time taken as input grows', variants: ['input size', 'input grows', 'size of input', 'amount of time', 'running time'] },
@@ -207,6 +238,8 @@ export const QUESTIONS = [
   {
     id: 'ds5',
     subject: 'ds',
+    topic: 'Hashing',
+    difficulty: 'Hard',
     question: 'What is hashing?',
     keyPoints: [
       { label: 'Maps keys to index using a hash function', variants: ['hash function', 'maps', 'index', 'key'] },
@@ -222,6 +255,8 @@ export const QUESTIONS = [
   {
     id: 'os1',
     subject: 'os',
+    topic: 'Deadlocks & sync',
+    difficulty: 'Medium',
     question: 'What is a deadlock?',
     keyPoints: [
       { label: 'Processes waiting for each other forever', variants: ['waiting', 'wait for each other', 'blocked', 'forever', 'indefinitely'] },
@@ -236,6 +271,8 @@ export const QUESTIONS = [
   {
     id: 'os2',
     subject: 'os',
+    topic: 'Processes',
+    difficulty: 'Easy',
     question: 'What is the difference between a process and a thread?',
     keyPoints: [
       { label: 'Process is a program in execution', variants: ['program in execution', 'executing program', 'running program'] },
@@ -249,6 +286,8 @@ export const QUESTIONS = [
   {
     id: 'os3',
     subject: 'os',
+    topic: 'Memory',
+    difficulty: 'Hard',
     question: 'What is virtual memory?',
     keyPoints: [
       { label: 'Uses disk as an extension of RAM', variants: ['disk', 'secondary storage', 'hard disk', 'extension of ram'] },
@@ -262,6 +301,8 @@ export const QUESTIONS = [
   {
     id: 'os4',
     subject: 'os',
+    topic: 'Processes',
+    difficulty: 'Medium',
     question: 'What are CPU scheduling algorithms? Name a few.',
     keyPoints: [
       { label: 'Decides which process gets the CPU', variants: ['which process', 'cpu', 'order'] },
@@ -276,6 +317,8 @@ export const QUESTIONS = [
   {
     id: 'os5',
     subject: 'os',
+    topic: 'Deadlocks & sync',
+    difficulty: 'Hard',
     question: 'What is a semaphore?',
     keyPoints: [
       { label: 'Synchronization tool / variable', variants: ['synchroni', 'variable', 'integer'] },
@@ -291,6 +334,8 @@ export const QUESTIONS = [
   {
     id: 'cn1',
     subject: 'cn',
+    topic: 'Protocols',
+    difficulty: 'Easy',
     question: 'What is the difference between TCP and UDP?',
     keyPoints: [
       { label: 'TCP is connection-oriented', variants: ['connection oriented', 'connection based', 'handshake'] },
@@ -304,6 +349,8 @@ export const QUESTIONS = [
   {
     id: 'cn2',
     subject: 'cn',
+    topic: 'Models',
+    difficulty: 'Medium',
     question: 'Explain the OSI model.',
     keyPoints: [
       { label: 'Seven layers', variants: ['seven', '7 layer', '7 layers'] },
@@ -317,6 +364,8 @@ export const QUESTIONS = [
   {
     id: 'cn3',
     subject: 'cn',
+    topic: 'Addressing',
+    difficulty: 'Easy',
     question: 'What is an IP address?',
     keyPoints: [
       { label: 'Unique address of a device on a network', variants: ['unique', 'identif', 'device', 'address of'] },
@@ -330,6 +379,8 @@ export const QUESTIONS = [
   {
     id: 'cn4',
     subject: 'cn',
+    topic: 'Addressing',
+    difficulty: 'Medium',
     question: 'What is DNS?',
     keyPoints: [
       { label: 'Domain Name System', variants: ['domain name system', 'domain name'] },
@@ -343,6 +394,8 @@ export const QUESTIONS = [
   {
     id: 'cn5',
     subject: 'cn',
+    topic: 'Protocols',
+    difficulty: 'Easy',
     question: 'What is the difference between HTTP and HTTPS?',
     keyPoints: [
       { label: 'HTTPS is secure / encrypted', variants: ['secure', 'encrypt', 'encryption'] },
@@ -358,6 +411,8 @@ export const QUESTIONS = [
   {
     id: 'mad1',
     subject: 'mad',
+    topic: 'Android',
+    difficulty: 'Medium',
     question: 'What is the Android activity lifecycle?',
     keyPoints: [
       { label: 'onCreate', variants: ['oncreate', 'on create'] },
@@ -371,6 +426,8 @@ export const QUESTIONS = [
   {
     id: 'mad2',
     subject: 'mad',
+    topic: 'React Native',
+    difficulty: 'Easy',
     question: 'What is React Native?',
     keyPoints: [
       { label: 'Framework by Meta / Facebook', variants: ['meta', 'facebook'] },
@@ -384,6 +441,8 @@ export const QUESTIONS = [
   {
     id: 'mad3',
     subject: 'mad',
+    topic: 'Android',
+    difficulty: 'Medium',
     question: 'What is an Intent in Android?',
     keyPoints: [
       { label: 'Message to request an action', variants: ['message', 'request', 'action', 'messaging object'] },
@@ -397,6 +456,8 @@ export const QUESTIONS = [
   {
     id: 'mad4',
     subject: 'mad',
+    topic: 'Backend',
+    difficulty: 'Easy',
     question: 'What is Firebase and why is it used in mobile apps?',
     keyPoints: [
       { label: 'Backend-as-a-service by Google', variants: ['google', 'backend as a service', 'baas', 'backend'] },
@@ -410,6 +471,8 @@ export const QUESTIONS = [
   {
     id: 'mad5',
     subject: 'mad',
+    topic: 'React Native',
+    difficulty: 'Hard',
     question: 'What is the difference between state and props in React Native?',
     keyPoints: [
       { label: 'Props are passed from parent', variants: ['parent', 'passed', 'pass'] },
@@ -419,6 +482,82 @@ export const QUESTIONS = [
     ],
     modelAnswer:
       'Props are passed from a parent component to a child and are read-only for the child. State is data managed inside the component itself, usually with useState; when state changes, the component re-renders.',
+  },
+  // ---------------- Interview & HR (placement practice) ----------------
+  {
+    id: 'hr1',
+    subject: 'hr',
+    topic: 'Introduction',
+    difficulty: 'Easy',
+    question: 'Tell me about yourself.',
+    keyPoints: [
+      { label: 'Your name and current course', variants: ['my name', 'pursuing', 'studying', 'mca', 'bca', 'b tech', 'btech', 'degree', 'final year', 'student'] },
+      { label: 'Key technical skills', variants: ['skills', 'skilled', 'java', 'python', 'react', 'sql', 'programming', 'development'] },
+      { label: 'A project or experience', variants: ['project', 'internship', 'experience', 'built', 'developed', 'worked on'] },
+      { label: 'Career goal', variants: ['goal', 'aim', 'looking for', 'want to', 'career', 'aspire', 'opportunity'] },
+    ],
+    modelAnswer:
+      "I'm Priya, a final-year MCA student. My main skills are Java, SQL and React Native. For my semester project I built a mobile app that helps students practise vivas, using Firebase for login and data. I'm looking for a role as a software developer where I can keep building products people use.",
+  },
+  {
+    id: 'hr2',
+    subject: 'hr',
+    topic: 'Self-assessment',
+    difficulty: 'Medium',
+    question: 'What are your strengths and weaknesses?',
+    keyPoints: [
+      { label: 'A clear strength', variants: ['strength', 'good at', 'strong'] },
+      { label: 'An example that proves it', variants: ['for example', 'for instance', 'when i', 'once', 'example'] },
+      { label: 'An honest weakness', variants: ['weakness', 'weak', 'struggle', 'improve', 'not good'] },
+      { label: 'How you are improving it', variants: ['working on', 'improving', 'learning', 'practising', 'practicing', 'started'] },
+    ],
+    modelAnswer:
+      'My strength is problem solving. For example, in our project I fixed a sync bug by working through the logs step by step. A weakness is public speaking, so I am working on it by practising answers out loud every day.',
+  },
+  {
+    id: 'hr3',
+    subject: 'hr',
+    topic: 'Motivation',
+    difficulty: 'Medium',
+    question: 'Why should we hire you?',
+    keyPoints: [
+      { label: 'Relevant skills for the role', variants: ['skills', 'skill', 'knowledge', 'experience'] },
+      { label: 'Proof from a project or result', variants: ['project', 'built', 'developed', 'achieved', 'result'] },
+      { label: 'Fit with the company', variants: ['your company', 'this company', 'your team', 'organisation', 'organization', 'culture'] },
+      { label: 'Willingness to learn', variants: ['learn', 'learner', 'grow', 'adapt', 'quick'] },
+    ],
+    modelAnswer:
+      'I have the skills this role needs, Java, SQL and mobile development, and I have proved them by building and shipping a working app. I fit your team because I enjoy collaboration, and I learn quickly when I face something new.',
+  },
+  {
+    id: 'hr4',
+    subject: 'hr',
+    topic: 'Motivation',
+    difficulty: 'Easy',
+    question: 'Where do you see yourself in five years?',
+    keyPoints: [
+      { label: 'Growth in skills', variants: ['grow', 'growth', 'expert', 'skills', 'learn'] },
+      { label: 'Higher responsibility', variants: ['lead', 'senior', 'responsibility', 'responsibilities', 'manage'] },
+      { label: 'Commitment to the company', variants: ['this company', 'with the company', 'organisation', 'organization', 'grow with', 'your team'] },
+    ],
+    modelAnswer:
+      'In five years I see myself as a senior developer who has grown deep skills in mobile and backend development, leading small features and mentoring juniors, while growing with this company.',
+  },
+  {
+    id: 'hr5',
+    subject: 'hr',
+    topic: 'Projects',
+    difficulty: 'Hard',
+    question: 'Explain your final-year project.',
+    keyPoints: [
+      { label: 'The problem it solves', variants: ['problem', 'solve', 'solves', 'issue', 'helps'] },
+      { label: 'Who the users are', variants: ['users', 'students', 'customers', 'people', 'used by'] },
+      { label: 'Technologies used', variants: ['react', 'java', 'firebase', 'sql', 'python', 'android', 'technology', 'technologies'] },
+      { label: 'Your role in the team', variants: ['my role', 'i worked', 'i built', 'i developed', 'i was responsible', 'i handled'] },
+      { label: 'Result or what you learned', variants: ['result', 'learned', 'learnt', 'outcome', 'achieved'] },
+    ],
+    modelAnswer:
+      'Our project, VivaVoice, solves a problem students face in vivas: knowing answers but not being able to say them. Students practise by speaking and get key-point feedback. We used React Native, Firebase and Android speech recognition. I built the scoring logic and the practice screens, and I learned how to design offline-first apps.',
   },
 ];
 

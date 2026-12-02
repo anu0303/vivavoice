@@ -4,15 +4,100 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Each user can read and write ONLY their own data:
-    // users/{uid}/attempts, users/{uid}/customQuestions, users/{uid}/meta/prefs
-    match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function isTeacher() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+    }
+
+    // A valid question: text, 2 to 8 key points, and a known difficulty.
+    function validQuestion(q) {
+      return q.question is string && q.question.size() >= 8 && q.question.size() <= 300
+        && q.keyPoints is list && q.keyPoints.size() >= 2 && q.keyPoints.size() <= 8
+        && q.modelAnswer is string && q.modelAnswer.size() <= 2000
+        && q.difficulty in ['Easy', 'Medium', 'Hard']
+        && q.published is bool;
+    }
+
+    // User profile. The role is chosen at sign-up and cannot be changed afterwards from the app.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+                    && request.resource.data.role in ['student', 'teacher'];
+      allow update: if isOwner(userId)
+                    && request.resource.data.role == resource.data.role;
+      allow delete: if false;
+
+      // Private data: attempts, own questions, settings. Only the owner can read or write.
+      match /{document=**} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Questions created by teachers.
+    // Any signed-in user can read published questions; teachers can also read their own drafts.
+    // Only teachers can create them, and only the author can edit or delete.
+    match /publishedQuestions/{questionId} {
+      allow read: if signedIn()
+                  && (resource.data.published == true || resource.data.authorId == request.auth.uid);
+      allow create: if isTeacher()
+                    && request.resource.data.authorId == request.auth.uid
+                    && request.resource.data.id == questionId
+                    && validQuestion(request.resource.data);
+      allow update: if isTeacher()
+                    && resource.data.authorId == request.auth.uid
+                    && request.resource.data.authorId == request.auth.uid
+                    && validQuestion(request.resource.data);
+      allow delete: if isTeacher() && resource.data.authorId == request.auth.uid;
+    }
+
+    // A valid mock test: title, 6-character join code, 2 to 15 copied questions, known status.
+    function validTest(t) {
+      return t.title is string && t.title.size() >= 3 && t.title.size() <= 60
+        && t.code is string && t.code.size() == 6
+        && t.questions is list && t.questions.size() >= 2 && t.questions.size() <= 15
+        && t.status in ['draft', 'live', 'closed'];
+    }
+
+    // Mock tests created by teachers.
+    // Students can read a test only while it is live (they join with the link or code).
+    match /mockTests/{testId} {
+      allow read: if signedIn()
+                  && (resource.data.status == 'live' || resource.data.authorId == request.auth.uid);
+      allow create: if isTeacher()
+                    && request.resource.data.authorId == request.auth.uid
+                    && request.resource.data.id == testId
+                    && request.resource.data.status == 'draft'
+                    && validTest(request.resource.data);
+      allow update: if isTeacher()
+                    && resource.data.authorId == request.auth.uid
+                    && request.resource.data.authorId == request.auth.uid
+                    && validTest(request.resource.data);
+      allow delete: if isTeacher() && resource.data.authorId == request.auth.uid;
+
+      // One result per student. A student writes only their own result, and only while the test is live.
+      // The teacher who created the test can read every student's result.
+      match /results/{studentId} {
+        allow create, update: if isOwner(studentId)
+                              && request.resource.data.uid == studentId
+                              && get(/databases/$(database)/documents/mockTests/$(testId)).data.status == 'live';
+        allow read: if isOwner(studentId)
+                    || (signedIn() && get(/databases/$(database)/documents/mockTests/$(testId)).data.authorId == request.auth.uid);
+        allow delete: if false;
+      }
     }
 
     // Logged-in users can submit feedback, but nobody can read others' feedback from the app.
     match /feedback/{feedbackId} {
-      allow create: if request.auth != null
+      allow create: if signedIn()
                     && request.resource.data.uid == request.auth.uid
                     && request.resource.data.message is string
                     && request.resource.data.message.size() < 2000;
